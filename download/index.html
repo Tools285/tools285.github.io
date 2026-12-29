@@ -1,63 +1,7 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oracle of Runes for Windows</title>
-<meta name="description" content="A stone puzzle in a firelit temple. Free PC game for Windows.">
-<style>
-:root { color-scheme: dark; --gold: #ffcc6b; --ivory: #f5ebd1; }
-* { box-sizing: border-box; }
-body { margin: 0; background: #0b090c; color: var(--ivory); font: 18px/1.55 "Palatino Linotype", Palatino, Georgia, serif; }
-header { min-height: 100svh; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; padding: 24px 20px 44px; background: linear-gradient(#0b090c00 45%, #0b090ce0 80%, #0b090c), url(hero.jpg) center 20% / cover; }
-h1 { margin: 0; font-size: clamp(44px, 8.5vw, 110px); font-weight: 400; line-height: 1; letter-spacing: .02em; color: var(--gold); text-shadow: 0 3px 24px #000; text-wrap: balance; }
-header p { margin: 14px 0 26px; font-size: clamp(18px, 2vw, 23px); }
-button { min-width: 290px; padding: 17px 34px; font: inherit; font-size: 22px; color: #1a0f04; background: linear-gradient(var(--gold), #e09a35); border: 0; border-radius: 4px; cursor: pointer; }
-button:hover { filter: brightness(1.12); } button:focus-visible { outline: 3px solid var(--ivory); outline-offset: 4px; } button:disabled { cursor: progress; filter: saturate(.6); }
-progress { width: 290px; height: 6px; margin-top: 14px; accent-color: var(--gold); }
-small, footer { color: #b9ae98; font-size: 15px; }
-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; max-width: 1240px; margin: 0 auto; padding: 14px; }
-main img { width: 100%; height: auto; display: block; border-radius: 4px; }
-footer { max-width: 760px; margin: 26px auto 50px; padding: 0 20px; text-align: center; } a { color: var(--gold); }
-</style>
-<header>
-  <h1>Oracle of Runes</h1>
-  <p>Lift stones. Build stairs. Reach the golden door.</p>
-  <button id="get">Download for Windows</button>
-  <progress id="bar" max="1" value="0" hidden></progress>
-  <small id="say" role="status">Free, 155 MB. Windows 10 or 11 with a graphics card.</small>
-</header>
-<main>
-  <img src="marcus.jpg" alt="Marcus, a bearded Roman scholar in a white tunic, crimson cape and gold laurel, in a temple lit by fire" width="960" height="540">
-  <img src="board.jpg" alt="A puzzle chamber: orange rune stones on stone ledges between tall columns, with a glowing golden door on the right" width="960" height="540">
-</main>
-<footer>
-  <p>The game is new and not signed, so Windows may ask before it opens it the first time.</p>
-  <p>Unofficial remake of the 1990s game by Soleau Software. Made with <a href="https://godotengine.org/license">Godot Engine</a> (MIT licence), <a href="https://polyhaven.com">Poly Haven</a> scans and a <a href="https://static.makehumancommunity.org">MakeHuman</a> figure (both CC0), and the fonts Cinzel and Marcellus (OFL).</p>
-</footer>
-<script>
-const $ = id => document.getElementById(id), mb = n => Math.round(n / 1e6);
-$('get').onclick = async () => {
-  $('get').disabled = true; $('bar').hidden = false;
-  try { // GitHub keeps the game in pieces; join them, unpack, and check nothing is damaged
-    const info = await (await fetch('game.json', { cache: 'no-cache' })).json(); let part = 0, reader, got = 0;
-    const joined = new ReadableStream({ async pull(out) {
-      for (;;) {
-        if (!reader) {
-          if (part === info.parts) return out.close();
-          const r = await fetch('game.' + String(++part).padStart(2, '0') + '?' + info.sha256.slice(0, 8)); if (!r.ok) throw Error('piece ' + part + ' is missing');
-          reader = r.body.getReader();
-        }
-        const { done, value } = await reader.read(); if (done) { reader = null; continue; }
-        got += value.length; $('bar').value = got / info.packed; $('say').textContent = `Downloading: ${mb(got)} of ${mb(info.packed)} MB`; return out.enqueue(value);
-      }
-    } });
-    const data = await new Response(joined.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(b => b.toString(16).padStart(2, '0')).join('');
-    if (hash !== info.sha256) throw Error('the file arrived damaged');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/octet-stream' })); a.download = 'Oracle of Runes.exe'; a.click();
-    $('say').textContent = 'Done. Open "Oracle of Runes.exe" in your Downloads folder.';
-  } catch (e) { $('say').textContent = `The download stopped: ${e.message}. Please try again.`; }
-  $('get').disabled = false; $('bar').hidden = true;
-};
-</script>
+<meta http-equiv="refresh" content="0; url=../">
+<title>Oracle of Runes</title>
+<a href="../">Oracle of Runes for Windows</a>
 </html>

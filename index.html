@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oracle of Runes</title>
+<meta name="claude:search" content="A 3D puzzle game set in a Roman temple at night. You guide Marcus, a scholar in a white toga, who lifts, carries and stacks orange marble stones to climb to the doorway in each of twelve chambers. It is an unofficial remake of the 1990s Soleau Software puzzle game Oracle of Runes, in the style of Block-Man and Block Dude, with undo and a solution for every puzzle.">
+<meta name="description" content="A 3D remake of the 1990s puzzle game: lift and stack marble stones to reach the doorway.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23b9561a'/%3E%3Cpath d='M11 27V5l10 6-10 6 10 10' fill='none' stroke='%23ffe05a' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caesar+Dressing&family=Marcellus&display=swap">
+<style>
+:root { --night: #050817; --ivory: #f3e8c8; --gold: #ffe05a; --ember: #d8691d; --slate: #1c1d25; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { color-scheme: dark; background: linear-gradient(#0b1fa0, var(--night) 75%); color: var(--ivory); font: 17px/1.5 Marcellus, Georgia, serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+h1, h2 { font-family: "Caesar Dressing", Papyrus, Marcellus, serif; font-weight: 400; line-height: 1.05; margin: 0; }
+h1 { font-size: clamp(38px, 9vw, 52px); }
+h2 { font-size: 34px; }
+p { margin: 0; }
+a { color: var(--gold); }
+
+button { font: inherit; color: #fff; min-height: 44px; padding: 8px 18px; cursor: pointer; border: 0; border-radius: 4px; text-shadow: 0 2px 2px #000a; touch-action: manipulation;
+  background: linear-gradient(#767250, #504d35);
+  box-shadow: inset 0 2px #bdb88f, inset 2px 0 #969169, inset 0 -3px #2b2a1b, inset -2px 0 #3a3826, 0 3px 8px #0009; }
+button:hover { background: linear-gradient(#8a855e, #5f5b3f); }
+button:active { background: linear-gradient(#504d35, #676344); box-shadow: inset 0 2px #2b2a1b, inset 2px 0 #3a3826, inset 0 -2px #969169; }
+button b { font-weight: 400; color: var(--gold); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+#view { position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+.ready #view { opacity: 1; }
+#shade { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, #02040fb0 100%); }
+
+#bar { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-width: 1080px; margin: auto;
+  padding: 10px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+#bar button { padding-inline: 6px; }
+#hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 14px; padding: 5px 5px 5px 16px; border-radius: 6px; background: #0b0d18d9; }
+#hud strong { font: 400 26px/1 "Caesar Dressing", Papyrus, serif; color: var(--gold); }
+#note { position: fixed; top: max(66px, calc(env(safe-area-inset-top) + 58px)); left: 50%; translate: -50%; width: max-content; max-width: calc(100% - 32px); padding: 8px 18px; border-radius: 4px; background: #0b0d18e6; text-align: center; }
+#pad { position: fixed; inset: auto 0 calc(var(--bar, 70px) + 8px); display: none; justify-content: space-between; padding-inline: 16px; pointer-events: none; }
+#pad div { display: flex; gap: 10px; }
+#pad button { pointer-events: auto; width: 62px; height: 62px; padding: 0; opacity: .88; touch-action: none; }
+#pad svg, kbd svg { width: 30px; height: 30px; margin: auto; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#pad svg { display: block; }
+.tap { display: none; }
+@media (pointer: coarse) { #pad { display: flex; } .key { display: none; } .tap { display: block; } }
+
+#title { position: fixed; inset: auto 0 0; display: grid; justify-items: center; gap: 16px; padding: 110px 20px max(28px, env(safe-area-inset-bottom)); text-align: center; background: linear-gradient(transparent, #04061af0 48%); }
+#title p { max-width: 34em; text-wrap: pretty; }
+#title small { font-size: 14px; color: #cfc5a4; }
+#enter { font-size: 21px; padding: 12px 34px; }
+.ready #title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* carved over the door instead */
+body:not(.title) #title, .title :is(#bar, #hud, #pad, #note) { display: none; }
+
+dialog { color: inherit; border: 0; padding: 26px; width: min(560px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; border-radius: 6px;
+  background: linear-gradient(#292a35, var(--slate)); box-shadow: 0 0 0 3px #d6c795, 0 0 0 9px #6b6747, 0 0 0 11px #2b2a1b, 0 30px 80px #000c; }
+dialog::backdrop { background: #03051299; }
+#won { margin-bottom: max(100px, 12vh); }
+#won::backdrop { background: none; } /* the oracle's wheel is glowing behind it */
+dialog > * + * { margin-top: 16px; }
+dialog form { display: flex; flex-wrap: wrap; gap: 10px; }
+#list { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; }
+#list button { padding: 12px 4px 10px; font-size: 14px; line-height: 1.35; background: linear-gradient(#ba5a18, #7b350a); box-shadow: inset 0 2px #f2a765, inset 0 -3px #4a1c04, 0 3px 8px #0009; }
+#list button:hover { background: linear-gradient(#cf6a22, #8c3f0f); }
+#list button[aria-current] { outline: 3px solid var(--ivory); outline-offset: 1px; }
+#list span { display: block; font: 400 34px/1 "Caesar Dressing", Papyrus, serif; color: var(--gold); }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; margin-bottom: 0; }
+dt { display: flex; gap: 6px; }
+kbd { font: inherit; display: grid; place-items: center; min-width: 40px; height: 40px; padding-inline: 5px; border-radius: 5px; color: #221a0c; background: var(--ivory); box-shadow: inset 0 -4px #b5a778; }
+dd { margin: 0; }
+ul { margin-bottom: 0; padding-left: 1.2em; }
+li + li { margin-top: 6px; }
+label { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
+input { width: 26px; height: 26px; accent-color: var(--ember); flex: none; }
+@media (max-width: 640px) { #bar { grid-template-columns: repeat(3, minmax(0, 1fr)); } #bar button { font-size: 16px; } dialog { padding: 20px; } }
+</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+</head>
+<body class="title">
+<canvas id="view" role="img" aria-label="A temple chamber built of stone blocks, with Marcus, loose orange stones and a doorway"></canvas>
+<div id="shade"></div>
+<svg hidden><symbol id="i-left" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></symbol><symbol id="i-lift" viewBox="0 0 24 24"><path d="M4 13h16v8H4zM12 9V2M8.5 5.5L12 2l3.5 3.5"/></symbol><symbol id="i-climb" viewBox="0 0 24 24"><path d="M3 21h8v-8h9M7 9l5-5M12 4H8M12 4v4"/></symbol></svg>
+
+<div id="hud"><strong id="where"></strong><span id="count"></span><button id="undo" title="Undo (Z)">Undo</button></div>
+<p id="note" role="status" hidden></p>
+<div id="pad">
+  <div><button data-move="L" aria-label="Walk left"><svg><use href="#i-left"/></svg></button>
+    <button data-move="R" aria-label="Walk right"><svg><use href="#i-right"/></svg></button></div>
+  <div><button data-move="D" aria-label="Lift or put down a stone"><svg><use href="#i-lift"/></svg></button>
+    <button data-move="U" aria-label="Climb one block"><svg><use href="#i-climb"/></svg></button></div>
+</div>
+<nav id="bar" aria-label="Game">
+  <button id="new"><b>N</b>ew Puzzle</button><button id="reload"><b>R</b>eload</button><button id="help"><b>D</b>irections</button>
+  <button id="opts"><b>O</b>ptions</button><button id="solve"><b>S</b>olution</button><button id="quit"><b>Q</b>uit</button>
+</nav>
+
+<section id="title">
+  <h1>Oracle of Runes</h1>
+  <p>You are Marcus, a scholar sent by the Senate of Rome to learn the secret of the Oracle. Lift and stack the marble stones to reach the doorway in every chamber.</p>
+  <button id="enter" disabled>Opening the temple…</button>
+  <small>An unofficial 3D remake of the 1990s puzzle game by Soleau Software.</small>
+</section>
+
+<dialog id="puzzles" aria-labelledby="h-puzzles"><h2 id="h-puzzles">New puzzle</h2><div id="list"></div><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="directions" aria-labelledby="h-directions">
+  <h2 id="h-directions">Directions</h2>
+  <p>Reach the doorway. Build stairs out of the orange stones to get there.</p>
+  <dl>
+    <dt><kbd><span class="key">←</span><svg class="tap"><use href="#i-left"/></svg></kbd><kbd><span class="key">→</span><svg class="tap"><use href="#i-right"/></svg></kbd></dt><dd>Walk</dd>
+    <dt><kbd><span class="key">↑</span><svg class="tap"><use href="#i-climb"/></svg></kbd></dt><dd>Climb one block, the way Marcus is facing</dd>
+    <dt><kbd><span class="key">↓</span><svg class="tap"><use href="#i-lift"/></svg></kbd></dt><dd>Lift the stone in front of him, or put it down</dd>
+    <dt><kbd><span class="key">Z</span><span class="tap">Undo</span></kbd></dt><dd>Undo one move</dd>
+  </dl>
+  <ul>
+    <li>A stone’s rune glows when Marcus can lift it. Nothing may rest on it, and there must be room above it and above his head.</li>
+    <li>He climbs one block at a time, never two. He can fall any distance.</li>
+    <li>A stone he carries needs room as well, so it will not fit under a low ceiling.</li>
+    <li>You can get stuck. Undo a few moves, or press Reload to start the puzzle again.</li>
+  </ul>
+  <p class="key">The gold letter on each button is its key.</p>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="options" aria-labelledby="h-options">
+  <h2 id="h-options">Options</h2>
+  <div><label>Sound <input type="checkbox" id="opt-sound"></label>
+  <label>Moving camera <input type="checkbox" id="opt-sway"></label>
+  <label>Fire and dust <input type="checkbox" id="opt-fire"></label>
+  <label>High detail <input type="checkbox" id="opt-detail"></label></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<dialog id="won" aria-labelledby="h-won"><h2 id="h-won"></h2><p id="won-text"></p>
+  <form method="dialog"><button id="next">Next puzzle</button><button id="again">Play it again</button></form></dialog>
+
+<script src="game.js"></script>
+<script>
+function fail(message) { // the page still explains itself when 3D cannot start
+  document.body.className = 'title';
+  document.getElementById('enter').hidden = true;
+  document.querySelector('#title p').textContent = message;
+}
+</script>
+<script type="module" onerror="fail('The 3D engine could not be downloaded. Check your connection, then reload the page.')">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+
+const $ = id => document.getElementById(id);
+const { lerp, clamp, damp, smoothstep } = THREE.MathUtils;
+const letter = i => String.fromCharCode(65 + i);
+const rand = (a, b) => a + Math.random() * (b - a);
+const cx = x => x - 6.5, cy = y => 5.5 - y; // puzzle cell to world position
+
+/* ---------- saved on this device ---------- */
+const saved = (() => { try { return JSON.parse(localStorage.runes); } catch { return {}; } })();
+const opt = { sound: true, sway: !matchMedia('(prefers-reduced-motion: reduce)').matches, fire: true, detail: true, ...saved.opt };
+const best = saved.best ?? {}; // puzzle letter: fewest moves
+let puzzle = PUZZLES[saved.puzzle] ? saved.puzzle : 0;
+const save = () => { try { localStorage.runes = JSON.stringify({ opt, best, puzzle }); } catch { /* private window: play on without saving */ } };
+
+/* ---------- renderer ---------- */
+const canvas = $('view');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' }); } catch (e) {
+  fail('This game is drawn in 3D and needs WebGL, which is turned off or missing in this browser.');
+  throw e;
+}
+canvas.addEventListener('webglcontextlost', () => fail('The 3D view stopped. Reload the page to carry on.'));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 1, 200);
+
+/* ---------- stone surfaces, painted once on the graphics card ---------- */
+const NOISE = `
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float noise(vec2 p, vec2 per){ // repeats every \`per\`, so the textures tile
+  vec2 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.); float v[4];
+  for(int k=0;k<4;k++){ vec2 o=vec2(k&1,k>>1); float a=6.2832*hash(mod(i+o,per)); v[k]=dot(vec2(cos(a),sin(a)),f-o); }
+  return mix(mix(v[0],v[1],u.x),mix(v[2],v[3],u.x),u.y);
+}
+float fbm(vec2 p, vec2 per){ float s=0.,a=.6; for(int i=0;i<6;i++){ s+=a*noise(p,per); p=p*2.+vec2(5.3,1.7); per*=2.; a*=.5; } return s; }`;
+const SURFACE = { // colour and height
+  ivory: `float strata=fbm(p*vec2(2.,12.),vec2(2.,12.)), grain=fbm(p*40.,vec2(40.));
+    float pits=smoothstep(.17,.36,fbm(p*vec2(14.,40.)+strata,vec2(14.,40.)));
+    vec3 c=mix(vec3(.60,.47,.27),vec3(.88,.79,.58),clamp(.6+strata*1.3,0.,1.))*(1.+grain*.35);
+    return vec4(mix(c,vec3(.30,.20,.11),pits*.6), .5+strata*.25+grain*.2-pits*.45);`,
+  slate: `float warp=fbm(p*3.,vec2(3.)), lump=fbm(p*7.+warp,vec2(7.)), grain=fbm(p*64.,vec2(64.));
+    float vein=smoothstep(.02,0.,abs(fbm(p*3.+warp*1.4,vec2(3.))))+.6*smoothstep(.014,0.,abs(fbm(p*5.-warp+2.,vec2(5.))));
+    vec3 c=vec3(.036,.040,.056)*(1.+lump*1.3+grain*.9);
+    c=mix(c,vec3(.15,.16,.20),min(vein,1.)*.5)+.08*step(.988,hash(floor(p*900.)));
+    return vec4(c, .5+lump*.5+grain*.15+vein*.22);`,
+  ember: `float warp=fbm(p*3.,vec2(3.)), cloud=fbm(p*4.+warp*1.6,vec2(4.)), grain=fbm(p*48.,vec2(48.));
+    float vein=smoothstep(.05,0.,abs(fbm(p*3.-cloud*1.3+4.,vec2(3.))));
+    vec3 c=mix(vec3(.30,.065,.010),vec3(.82,.27,.030),clamp(.55+cloud*1.5,0.,1.));
+    return vec4(mix(c,vec3(.95,.58,.20),vein*.5)*(1.+grain*.5), .5+cloud*.3+grain*.2-vein*.3);`,
+};
+function bake(name, size, relief, smooth, rough) {
+  const pass = mode => {
+    const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+      wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 8, colorSpace: mode ? THREE.NoColorSpace : THREE.SRGBColorSpace });
+    const quad = new FullScreenQuad(new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader: `${NOISE} varying vec2 u; vec4 surface(vec2 p){ ${SURFACE[name]} }
+        void main(){ vec4 s=surface(u); const float e=1./${size}.;
+          ${['gl_FragColor=vec4(s.rgb,1.);',
+             `vec2 g=vec2(surface(u+vec2(e,0.)).a,surface(u+vec2(0.,e)).a)-s.a; gl_FragColor=vec4(normalize(vec3(-g*${relief}.,1.))*.5+.5,1.);`,
+             `gl_FragColor=vec4(0.,mix(${rough},${smooth},clamp(s.a*1.4,0.,1.)),0.,1.);`][mode]} }` }));
+    renderer.setRenderTarget(target);
+    quad.render(renderer);
+    renderer.setRenderTarget(null);
+    quad.material.dispose(); quad.dispose();
+    return target.texture;
+  };
+  return { map: pass(0), normalMap: pass(1), roughnessMap: pass(2), roughness: 1 };
+}
+const mat = o => new THREE.MeshStandardMaterial(o);
+const ivory = mat(bake('ivory', 1024, 9, '.42', '.95'));
+const slate = mat(bake('slate', 2048, 16, '.50', '.95'));
+const ember = mat(bake('ember', 1024, 7, '.16', '.62'));
+const ivoryTint = ivory.clone(); ivoryTint.vertexColors = true;
+const slateTint = slate.clone(); slateTint.vertexColors = true;
+const gold = mat({ color: 0xffb834, metalness: 1, roughness: .28 });
+const brushed = mat({ color: 0xd49a3a, metalness: 1, roughness: .55 });
+const bronze = mat({ color: 0x8a5a2b, metalness: 1, roughness: .42 });
+
+/* ---------- helpers ---------- */
+function add(geometry, material, x = 0, y = 0, z = 0, parent = scene) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+// UVs in world units, chosen by the way each face points, so the grain never stretches.
+function grain(geo, scale, ox = 0, oy = 0) {
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.abs(n.getX(i)), y = Math.abs(n.getY(i)), z = Math.abs(n.getZ(i));
+    uv[i * 2] = (x > y && x > z ? p.getZ(i) : p.getX(i)) / scale + ox;
+    uv[i * 2 + 1] = (y > x && y > z ? p.getZ(i) : p.getY(i)) / scale + oy;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+const box = (w, h, d, r = .05) => grain(new THREE.ExtrudeGeometry(
+  new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (w / 2 - r), y * (h / 2 - r)))),
+  { depth: d - 2 * r, bevelThickness: r, bevelSize: r, bevelSegments: 2 }).translate(0, 0, r - d / 2), 4, Math.random(), Math.random());
+const lathe = (points, segments = 64) => new THREE.LatheGeometry(new THREE.SplineCurve(points.map(p => new THREE.Vector2(...p))).getPoints(points.length * 5), segments, Math.PI);
+function texture(w, h, draw) {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  draw(c.getContext('2d'));
+  return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
+}
+// A shape cut into stone: dark paint inside, a shadow on its upper edge and light on the lower one.
+const engrave = (w, h, trace, paint) => texture(w, h, g => {
+  for (const [d, color] of [[3, '#fff0c8c0'], [-2.5, '#000000a0'], [0, paint]]) {
+    g.setTransform(1, 0, 0, 1, d, d);
+    g.fillStyle = g.strokeStyle = color;
+    trace(g);
+  }
+});
+const decal = o => mat({ transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, ...o });
+const skipAO = m => Object.assign(m, { isLine: true, castShadow: false }); // GTAOPass ignores lines; glows must not cast ambient shadow
+
+const RUNES = ['M3 0V16M3 4L9 0M3 9L9 5', 'M2 16V0L8 5V16', 'M3 0V16M3 4L8 8L3 12', 'M3 0V16M3 0L8 4M3 5L8 9', 'M3 16V0L8 4L3 8L8 16', 'M1 2L9 14M9 2L1 14',
+  'M3 16V0L8 4L3 8', 'M2 0V16M8 0V16M2 6L8 10', 'M5 0V16M5 7L1 1M5 7L9 1', 'M8 1L3 5L8 10L3 15', 'M5 0V16M1 4L5 0L9 4', 'M3 0V16M3 0L8 4L3 8L8 12L3 16',
+  'M2 16V0L5 5L8 0V16', 'M2 16V0L8 6M8 16V0L2 6', 'M3 16V0L8 5', 'M5 2L9 8L5 14L1 8Z', 'M1 1V15L9 1V15Z', 'M1 16L8 6L5 1L2 6L9 16'].map(d => new Path2D(d)); // drawn in a 10 x 16 box
+
+/* ---------- light ---------- */
+const sun = new THREE.DirectionalLight(0xffe2b8, 1.95);
+sun.position.set(-7, 12, 17);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -.0004; sun.shadow.normalBias = .02;
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 4, far: 45 });
+scene.add(sun, new THREE.HemisphereLight(0x6a86ff, 0x6b3410, .5));
+{ // what polished surfaces reflect: blue night above, warm light low at both sides
+  const room = new THREE.Scene();
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(20), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec3 d; void main(){ gl_FragColor=vec4(mix(vec3(.035,.02,.015),vec3(.05,.10,.42),smoothstep(-.25,.8,d.y)),1.); }' })));
+  for (const [x, y, z, w, h, c] of [[-9, 7, 9, 5, 5, [7, 6, 4.6]], [10, -2, 8, 2, 5, [9, 4, 1.2]], [-11, -3, 6, 2, 5, [9, 4, 1.2]], [2, 12, 3, 9, 3, [1.4, 1.8, 3.4]]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
+  }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(room, .03).texture;
+  scene.environmentIntensity = .62;
+}
+
+/* ---------- night sky ---------- */
+const clock = { value: 0 }; // shared by the sky and the flames
+const sky = add(new THREE.PlaneGeometry(260, 130), new THREE.ShaderMaterial({ uniforms: { t: clock }, depthWrite: false,
+  vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `${NOISE} uniform float t; varying vec2 u;
+    void main(){
+      vec2 p=vec2(u.x*2.,u.y);
+      vec3 c=mix(vec3(.003,.005,.022),vec3(.010,.036,.27),smoothstep(.34,.72,u.y));
+      c+=vec3(.05,.09,.30)*max(0.,fbm(p*5.+vec2(t*.004,0.),vec2(64.))+.05)*smoothstep(.4,.7,u.y);
+      vec2 g=p*330., id=floor(g); float s=hash(id);
+      c+=step(.985,s)*smoothstep(.38,0.,length(fract(g)-.5))*(.6+.4*sin(t*1.3+s*900.))*(.4+1.6*hash(id+9.))*vec3(.8,.9,1.2)*smoothstep(.42,.52,u.y);
+      float m=length(p-vec2(.722,.499)); // moon, left of the temple
+      c+=vec3(.95,.93,.8)*smoothstep(.0128,.0120,m)*(.8+fbm(p*110.,vec2(512.)))*1.6+vec3(.10,.17,.42)*exp(-m*16.);
+      for(int i=0;i<3;i++){ float k=float(i), y=.47-k*.028+.055*fbm(vec2(p.x*(3.+k*2.)+k*9.,k),vec2(64.));
+        c=mix(c,mix(vec3(.010,.022,.10),vec3(.002,.003,.012),k/2.),smoothstep(.0015,-.0015,u.y-y)); }
+      gl_FragColor=vec4(c,1.);
+    }` }), 0, 6, -60);
+sky.castShadow = sky.receiveShadow = false;
+
+/* ---------- temple ---------- */
+const temple = new THREE.Group();
+scene.add(temple);
+const part = (geo, material, x, y, z) => add(geo, material, x, y, z, temple);
+
+grain(part(new THREE.PlaneGeometry(14.4, 12.4), slate, 0, 0, -.5).geometry, 8);
+for (const s of [-1, 1]) {
+  part(box(.62, 13.1, 1.5), ivory, s * 7.3, 0, .1);
+  part(box(15.2, .62, 1.5), ivory, 0, s * 6.3, .1);
+}
+// fluted columns with a plaque that shows the puzzle's letter
+const plaqueArt = texture(256, 256, () => {});
+const plaqueFace = mat({ map: plaqueArt, emissive: 0xffffff, emissiveMap: plaqueArt, emissiveIntensity: .5, roughness: .6 });
+const shaft = new THREE.CylinderGeometry(.74, .84, 10.6, 160, 24, true, Math.PI);
+{
+  const p = shaft.attributes.position, uv = shaft.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getX(i), p.getZ(i)), r = 1 - .085 * Math.pow(Math.abs(Math.sin(a * 10)), .7);
+    p.setX(i, p.getX(i) * r); p.setZ(i, p.getZ(i) * r);
+    uv.setXY(i, uv.getX(i) * 1.5, uv.getY(i) * 2.6);
+  }
+  shaft.computeVertexNormals();
+}
+const base = lathe([[1.02, 0], [1.08, .1], [1.06, .24], [.93, .3], [.9, .4], [.98, .5], [.95, .6], [.85, .66]]);
+const capital = lathe([[.75, 0], [.8, .05], [.76, .12], [.8, .24], [.98, .42], [1.04, .52]]);
+for (const s of [-1, 1]) {
+  const x = s * 9.15;
+  part(shaft, ivory, x, -.02, .2);
+  part(base, ivory, x, -5.94, .2);
+  part(box(2.3, .42, 2.3), ivory, x, -6.14, .2);
+  part(capital, ivory, x, 5.28, .2);
+  part(box(2.25, .4, 2.25), ivory, x, 5.99, .2);
+  part(box(1.5, 1.5, .5, .06), brushed, x, .5, .86);
+  part(new THREE.PlaneGeometry(1.28, 1.28), plaqueFace, x, .5, 1.115);
+}
+// the sloped stone over the chamber: carved title between two panels of rubble
+const lintel = new THREE.Shape([[-10.9, 0], [10.9, 0], [9.5, 1.65], [-9.5, 1.65]].map(p => new THREE.Vector2(...p)));
+part(grain(new THREE.ExtrudeGeometry(lintel, { depth: 2.1, bevelThickness: .08, bevelSize: .08, bevelSegments: 3 }), 5), ivory, 0, 6.68, -1);
+part(box(22.2, .2, 2.7), ivory, 0, 6.56, .1);
+part(box(19.4, .24, 2.7), ivory, 0, 8.5, .1);
+part(box(11.2, 1.44, .3, .07), ivory, 0, 7.55, 1.2);
+{
+  const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.3), mat({ ...ivory, color: 0xb59a78, flatShading: true, normalMap: null }), 190);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < rock.count; i++) {
+    const s = i % 2 ? 1 : -1, y = rand(.12, 1.42);
+    o.position.set(s * rand(5.75, 10.35 - y * .9), 6.76 + y, 1.12 + rand(-.05, .08));
+    o.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
+    o.scale.set(rand(.5, 1.15), rand(.5, .95), rand(.4, .8));
+    o.updateMatrix(); rock.setMatrixAt(i, o.matrix);
+  }
+  rock.castShadow = rock.receiveShadow = true;
+  temple.add(rock);
+}
+// steps down to the plaza
+part(box(23.4, .7, 4), ivory, 0, -6.95, .6);
+for (let i = 0; i < 5; i++) part(box(24.6 + i * 1.3, .5, 5.4 + i * 1.7), ivory, 0, -7.54 - i * .5, .9 + i * .6);
+add(new THREE.PlaneGeometry(200, 90).rotateX(-Math.PI / 2), mat({ color: 0x15161f, roughness: .55 }), 0, -9.9, 0);
+
+/* ---------- braziers ---------- */
+const flame = new THREE.ShaderMaterial({ uniforms: { t: clock }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 u; varying float id; void main(){ u=uv; id=modelMatrix[3].x; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `${NOISE} uniform float t; varying vec2 u; varying float id;
+    void main(){
+      float y=u.y, n=fbm(vec2(u.x*2.4+id,y*1.8-t*1.5),vec2(512.))+.5*fbm(vec2(u.x*6.+id,y*4.-t*3.),vec2(512.));
+      float d=abs(u.x*2.-1.+n*.9*y)/max(.62*pow(1.-y,.75)*smoothstep(-.05,.22,y),.01);
+      float f=smoothstep(1.,.05,d)*smoothstep(1.,.3,y+n*.4);
+      gl_FragColor=vec4(mix(vec3(1.,.13,.01),vec3(1.,.62,.16),f*f)*f*3.4,1.);
+    }` });
+const bowl = lathe([[.05, 0], [.3, .03], [.62, .2], [.86, .52], [.98, .6], [.9, .64], [.6, .52], [.02, .46]]);
+const fires = [-1, 1].map(s => {
+  const x = s * 12.5, g = new THREE.Group();
+  g.position.set(x, -7.3, 2.2);
+  scene.add(g);
+  add(bowl, bronze, 0, 2.9, 0, g);
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + .5, leg = add(new THREE.CylinderGeometry(.06, .05, 3.3, 10), bronze, Math.sin(a) * .55, 1.5, Math.cos(a) * .55, g);
+    leg.rotation.set(Math.cos(a) * -.12, 0, Math.sin(a) * .12);
+  }
+  add(new THREE.TorusGeometry(.5, .04, 8, 40).rotateX(Math.PI / 2), bronze, 0, 1.4, 0, g);
+  skipAO(add(new THREE.PlaneGeometry(2.3, 3.3), flame, 0, 4.75, 0, g)).receiveShadow = false;
+  const light = new THREE.PointLight(0xff7a22, 40, 26, 1.7);
+  light.position.set(x - s * .3, -2.6, 3.6);
+  scene.add(light);
+  return light;
+});
+
+/* ---------- the oracle's wheel, carved in the back wall; it lights up when a puzzle is solved ---------- */
+const wheel = skipAO(add(new THREE.PlaneGeometry(8.6, 8.6), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffb040,
+  map: texture(1024, 1024, g => {
+    g.fillRect(0, 0, 1024, 1024);
+    g.translate(512, 512); g.strokeStyle = '#fff'; g.lineCap = 'round';
+    for (const [r, w] of [[496, 7], [476, 3], [356, 3], [338, 7], [150, 5], [132, 2]]) { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+    RUNES.forEach((d, i) => { g.save(); g.rotate(i / RUNES.length * Math.PI * 2); g.translate(-26, -457); g.scale(5.2, 5.2); g.lineWidth = 1.5; g.stroke(d); g.restore(); });
+    for (let i = 0; i < 9; i++) { g.save(); g.rotate(i / 9 * Math.PI * 2); g.lineWidth = 4; g.beginPath(); g.moveTo(0, -150); g.lineTo(44, -240); g.lineTo(0, -330); g.lineTo(-44, -240); g.closePath(); g.stroke(); g.restore(); }
+    g.save(); g.scale(11, 11); g.translate(-5, -8); g.lineWidth = 1.2; g.stroke(RUNES[17]); g.restore();
+  }) }), 0, 0, -.488));
+wheel.receiveShadow = false;
+
+/* ---------- doorway ---------- */
+const door = new THREE.Group();
+scene.add(door);
+{
+  const trim = gold.clone(); // glows a little, so the way out is easy to find
+  trim.emissive.set(0xff9a1a); trim.emissiveIntensity = .5;
+  add(new THREE.PlaneGeometry(.8, .9), new THREE.MeshBasicMaterial({ map: texture(128, 144, g => {
+    g.fillRect(0, 0, 128, 144);
+    const r = g.createRadialGradient(64, 150, 4, 64, 150, 118);
+    r.addColorStop(0, '#ffe9b0'); r.addColorStop(.3, '#d9841c'); r.addColorStop(.65, '#4a1a08'); r.addColorStop(1, '#0a0410');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 144);
+  }) }), 0, -.04, -.44, door);
+  for (const s of [-1, 1]) add(box(.1, .92, .26, .02), trim, s * .42, -.04, -.34, door);
+  add(box(.98, .12, .32, .02), trim, 0, .44, -.33, door);
+  add(box(.94, .04, .3, .01), trim, 0, -.48, -.33, door);
+  const glow = new THREE.PointLight(0xffb347, 3.4, 5, 1.6);
+  glow.position.set(0, .3, .8);
+  door.add(glow);
+}
+
+/* ---------- Marcus ---------- */
+const man = { x: 0, y: 0, z: 0, yaw: 1.15, turn: 1.15, stride: 0, gait: 0, reach: 0, squash: 0, falling: false, nudge: 0 };
+const hero = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
+scene.add(hero); hero.add(body); body.add(head);
+const arms = [], legs = [];
+{
+  const skin = mat({ color: 0xe0a078, roughness: .55 }), cloth = mat({ color: 0xf6f1e4, roughness: .82, side: THREE.DoubleSide });
+  const crimson = mat({ color: 0x9c1626, roughness: .6 }), hair = mat({ color: 0xd9a035, roughness: .5 }), leather = mat({ color: 0x5d3317, roughness: .7 });
+  const leaf = mat({ color: 0x7d9a3a, roughness: .45 }), ink = mat({ color: 0x1b1210, roughness: .25 });
+  const cut = [[.155, -.31], [.172, -.3], [.165, -.24], [.135, -.13], [.108, -.05], [.122, .03], [.13, .09], [.105, .145], [.05, .175]], tunic = lathe(cut, 72);
+  const p = tunic.attributes.position;
+  for (let i = 0; i < p.count; i++) { // folds deepen toward the hem
+    const a = Math.atan2(p.getX(i), p.getZ(i)), k = smoothstep(-p.getY(i), -.1, .3);
+    const r = 1 + (.02 + .075 * k) * Math.sin(a * 11 + p.getY(i) * 6) + .04 * k * Math.sin(a * 5 + 1);
+    p.setX(i, p.getX(i) * r); p.setZ(i, p.getZ(i) * r * .86);
+  }
+  tunic.computeVertexNormals();
+  add(tunic, cloth, 0, 0, 0, body);
+  const sash = new THREE.PlaneGeometry(1, 1, 72, 12), q = sash.attributes.position; // wrapped around the tunic, from left shoulder to right hip
+  for (let i = 0; i < q.count; i++) {
+    const a = (q.getX(i) + .5) * Math.PI * 2, v = q.getY(i), y = .05 + .083 * Math.sin(a) + v * .085, k = cut.findIndex(c => c[1] > y);
+    const r = (k < 1 ? .05 : lerp(cut[k - 1][0], cut[k][0], (y - cut[k - 1][1]) / (cut[k][1] - cut[k - 1][1]))) + .013 + .005 * Math.cos(v * 19 + Math.sin(a * 3));
+    q.setXYZ(i, Math.sin(a) * r, y, Math.cos(a) * r * .9);
+  }
+  sash.computeVertexNormals();
+  crimson.side = THREE.DoubleSide;
+  add(sash, crimson, 0, 0, 0, body);
+  add(new THREE.TorusGeometry(.112, .011, 8, 40).rotateX(Math.PI / 2).scale(1, 1, .87), gold, 0, -.052, 0, body);
+  const scroll = add(new THREE.CylinderGeometry(.02, .02, .15, 12), mat({ color: 0xe9d6a4, roughness: .8 }), .128, -.125, .055, body);
+  scroll.rotation.set(-.15, 0, .3);
+
+  head.position.y = .285;
+  add(new THREE.SphereGeometry(.132, 32, 24), skin, 0, 0, 0, head).scale.set(.95, 1.04, .97);
+  add(new THREE.SphereGeometry(.018, 12, 10), skin, 0, -.02, .13, head);
+  for (const s of [-1, 1]) {
+    add(new THREE.SphereGeometry(.017, 12, 10), ink, s * .048, .012, .12, head).scale.set(.85, 1.25, .6);
+    add(new THREE.SphereGeometry(.026, 12, 10), skin, s * .126, -.012, 0, head).scale.x = .6;
+    add(new THREE.CapsuleGeometry(.006, .03, 4, 8).rotateZ(Math.PI / 2 - s * .15), hair, s * .048, .05, .125, head);
+  }
+  add(new THREE.CapsuleGeometry(.005, .028, 4, 8).rotateZ(Math.PI / 2), mat({ color: 0xa04a3a }), 0, -.066, .117, head);
+  const curls = [], leaves = [];
+  for (let i = 0; i < 150; i++) { // curls over the crown and nape, clear of the face
+    const y = 1 - i / 149 * 1.55, a = i * 2.39996, r = Math.sqrt(1 - y * y), x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (z > .28 && y < .62 || Math.abs(x) > .8 && y < .1 && z > -.1) continue;
+    curls.push(new THREE.SphereGeometry(rand(.02, .036), 8, 6).translate(x * .13 + rand(-.01, .01), y * .136 + rand(-.01, .01), z * .13 + rand(-.01, .01)));
+  }
+  add(mergeGeometries(curls), hair, 0, 0, 0, head);
+  for (let i = 0; i < 22; i++) {
+    const a = .42 + i / 21 * (Math.PI * 2 - .84), up = i % 2 ? .5 : -.35;
+    leaves.push(new THREE.SphereGeometry(.03, 8, 6).scale(.36, 1, .2).rotateZ(a > Math.PI ? 1.15 + up * .5 : -1.15 - up * .5).translate(0, up * .025, .154).rotateY(a).translate(0, .055, 0));
+  }
+  add(mergeGeometries(leaves), leaf, 0, 0, 0, head);
+
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group(), leg = new THREE.Group();
+    arm.position.set(s * .122, .105, 0); leg.position.set(s * .058, -.21, 0);
+    body.add(arm); hero.add(leg);
+    add(new THREE.CapsuleGeometry(.027, .16, 6, 12), skin, 0, -.12, 0, arm);
+    add(new THREE.CylinderGeometry(.034, .05, .11, 16, 1, true), cloth, 0, -.045, 0, arm);
+    add(new THREE.SphereGeometry(.034, 12, 10), skin, 0, -.225, 0, arm);
+    add(new THREE.CapsuleGeometry(.033, .2, 6, 12), skin, 0, -.13, 0, leg);
+    add(new RoundedBoxGeometry(.074, .035, .125, 3, .014), leather, 0, -.272, .018, leg);
+    add(new THREE.TorusGeometry(.036, .007, 6, 20).rotateX(Math.PI / 2), leather, 0, -.17, 0, leg);
+    arms.push(arm); legs.push(leg);
+  }
+}
+
+/* ---------- dust, embers and sparks ---------- */
+const specks = Array.from({ length: 260 }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+const speckGeo = new THREE.BufferGeometry();
+for (const [name, n] of [['position', 3], ['tint', 4], ['size', 1]]) speckGeo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(specks.length * n), n));
+const speckCloud = new THREE.Points(speckGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { px: { value: 1 } },
+  vertexShader: 'attribute vec4 tint; attribute float size; uniform float px; varying vec4 c; void main(){ c=tint; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=size*px/-p.z; }',
+  fragmentShader: 'varying vec4 c; void main(){ float a=smoothstep(.5,0.,length(gl_PointCoord-.5)); gl_FragColor=vec4(c.rgb,c.a*a); }' }));
+speckCloud.frustumCulled = false;
+scene.add(speckCloud);
+let speckNext = 0;
+function puff(n, x, y, o) {
+  while (n--) Object.assign(specks[speckNext++ % specks.length], { x: x + rand(-o.wide, o.wide), y, z: rand(-.3, .5) + (o.z ?? 0), vx: rand(-1, 1) * o.speed, vy: rand(.2, 1) * o.up, vz: rand(0, .5) * o.speed, grow: 0, ...o, life: o.last * rand(.6, 1), last: o.last });
+}
+const DUST = { wide: .5, speed: 1.1, up: .7, last: .8, size: .34, grow: .5, drag: 3, color: [.62, .52, .38], alpha: .3, fall: 0 };
+const SPARK = { wide: .3, speed: 1.6, up: 3.4, last: 1.7, size: .09, drag: .8, color: [4, 2.4, .7], alpha: 1, fall: 2.2 };
+const MOTE = { wide: 0, speed: .12, up: .06, last: 7, size: .05, drag: 0, color: [1.5, 1.2, .8], alpha: .35, fall: 0 };
+const COAL = { wide: .5, speed: .35, up: 2.2, last: 2.4, size: .075, drag: .2, color: [5, 1.5, .25], alpha: 1, fall: -.3, z: 2.2 };
+
+/* ---------- sound, made on the spot ---------- */
+let audio, hiss;
+function wake() {
+  if (!opt.sound) return;
+  if (audio) { audio.resume(); return; }
+  try { audio = new AudioContext(); } catch { return; }
+  hiss = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const d = hiss.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+function ring(source, seconds, volume, delay = 0) {
+  const g = audio.createGain(), t = audio.currentTime + delay;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(volume, t + .006);
+  g.gain.exponentialRampToValueAtTime(.0001, t + seconds);
+  source.connect(g).connect(audio.destination);
+  return t;
+}
+function tone(freq, seconds, volume, type = 'sine', slide = 1, delay = 0) {
+  if (!audio || !opt.sound) return;
+  const o = audio.createOscillator(), t = ring(o, seconds, volume, delay);
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  o.frequency.exponentialRampToValueAtTime(freq * slide, t + seconds);
+  o.start(t); o.stop(t + seconds);
+}
+function rasp(freq, seconds, volume, delay = 0) {
+  if (!audio || !opt.sound) return;
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter();
+  s.buffer = hiss; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = .8;
+  s.connect(f);
+  const t = ring(f, seconds, volume, delay);
+  s.start(t, Math.random() * .5, seconds);
+}
+const sfx = {
+  step: () => rasp(rand(1100, 1700), .06, .09),
+  lift: () => { rasp(420, .3, .3); tone(90, .2, .12, 'triangle', 1.5); },
+  thud: h => { tone(120, .32, Math.min(.55, .28 + h * .05), 'sine', .35); rasp(230, .22, .5); rasp(900, .1, .14); },
+  land: h => { rasp(500, .12, Math.min(.35, .14 + h * .04)); tone(150, .12, .12, 'sine', .5); },
+  no: () => tone(170, .09, .1, 'triangle', .75),
+  win: () => [293.7, 349.2, 440, 523.3, 587.3, 880].forEach((f, i) => { tone(f, 1.6, .16, 'triangle', 1, i * .12); tone(f * 2, .9, .05, 'sine', 1, i * .12); }),
+};
+
+/* ---------- one puzzle on the board ---------- */
+const frameGeo = (() => {
+  const square = (r, Kind) => new Kind([[-r, -r], [r, -r], [r, r], [-r, r]].map(p => new THREE.Vector2(...p)));
+  const shape = square(.458, THREE.Shape);
+  shape.holes.push(square(.345, THREE.Path));
+  return new THREE.ExtrudeGeometry(shape, { depth: .92, bevelThickness: .04, bevelSize: .036, bevelSegments: 2 }).translate(0, 0, -.46);
+})();
+const panelGeo = new THREE.PlaneGeometry(.72, .72).translate(0, 0, .33);
+const stoneGeo = new RoundedBoxGeometry(.97, .97, .97, 4, .075);
+const runeArt = RUNES.map(d => {
+  const trace = g => { g.translate(68, 44); g.scale(12, 10.5); g.lineWidth = 1.5; g.lineCap = g.lineJoin = 'round'; g.stroke(d); };
+  return { map: engrave(256, 256, g => { g.save(); trace(g); g.restore(); }, '#2c0b02e0'),
+    glow: texture(256, 256, g => { g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 14; trace(g); }) };
+});
+const board = new THREE.Group();
+scene.add(board);
+let stones = [], state, moves = '';
+
+function build(map) {
+  board.traverse(o => o.isMesh && o.geometry.dispose());
+  board.clear();
+  state = load(map);
+  const open = new Set(), queue = [[state.man.x, state.man.y]]; // the room itself, without the outside corners
+  for (const [x, y] of queue) {
+    if ((state.rows[y]?.[x] ?? '#') === '#' || open.has(y * 14 + x)) continue;
+    open.add(y * 14 + x);
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  const frames = [], panels = [];
+  state.rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c !== '#') return;
+    let depth = 3; // blocks darken with distance from the room, which keeps the eye on it
+    for (let r = 2; r; r--) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (x + i >= 0 && x + i < 14 && open.has((y + j) * 14 + x + i)) depth = r;
+    const shade = [0, 1, .5, .27][depth] * rand(.9, 1.06);
+    for (const [list, geo] of [[frames, frameGeo], [panels, panelGeo]]) {
+      const g = grain(geo.clone().translate(cx(x), cy(y), 0), 4, x * .37, y * .61);
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(shade), 3));
+      list.push(g.index ? g.toNonIndexed() : g);
+    }
+  }));
+  add(mergeGeometries(frames), ivoryTint, 0, 0, 0, board);
+  add(mergeGeometries(panels), slateTint, 0, 0, 0, board);
+  stones = state.stones.map((b, i) => {
+    const g = stoneGeo.clone(), uv = g.attributes.uv, art = runeArt[(i * 5 + puzzle * 3) % RUNES.length];
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * .55 + i * .37 + b.x * .21, uv.getY(k) * .55 + i * .23);
+    const m = add(g, ember, 0, 0, 0, board);
+    m.rune = add(new THREE.PlaneGeometry(.8, .8), decal({ map: art.map, emissive: 0xffa42e, emissiveMap: art.glow, emissiveIntensity: 0 }), 0, 0, .487, m);
+    m.rune.castShadow = false;
+    return m;
+  });
+  door.position.set(cx(state.door.x), cy(state.door.y), 0);
+  const g = plaqueArt.image.getContext('2d');
+  g.fillStyle = '#08080c'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#d8c98f'; g.lineWidth = 8; g.strokeRect(16, 16, 224, 224);
+  g.fillStyle = '#ffd92e'; g.font = '190px "Caesar Dressing", Papyrus, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(letter(puzzle), 128, 138);
+  plaqueArt.needsUpdate = true;
+}
+
+/* ---------- playing ---------- */
+let playing = false, held = null, demo = null, helped = false, reaching = false, shake = 0, lit = 0, dark = 1, change = null;
+const taps = []; // moves pressed while Marcus is still busy with the last one
+const acts = []; // what is on screen right now: { d: seconds, draw(0..1), end(), gait }
+const ease = k => k * k * (3 - 2 * k);
+const fallTime = h => Math.sqrt(h / 19);
+
+function hud() {
+  $('where').textContent = `Puzzle ${letter(puzzle)}`;
+  $('count').textContent = `${moves.length} ${moves.length === 1 ? 'move' : 'moves'}`;
+  $('undo').disabled = !moves || !!demo || state.won;
+}
+function note(text) { $('note').hidden = !text; $('note').textContent = text ?? ''; }
+function snap() { // put everything where the rules say it is, without moving there
+  acts.length = taps.length = 0; held = null; reaching = man.falling = false;
+  state.stones.forEach((b, i) => stones[i].position.set(cx(b.x), cy(b.y), 0));
+  Object.assign(man, { x: cx(state.man.x), y: cy(state.man.y), z: 0, yaw: state.man.dir * 1.15, turn: state.man.dir * 1.15 });
+  hero.visible = true;
+  hud();
+}
+function open(i, played = '') { // the room goes dark, changes, and lights up again
+  change = () => {
+    puzzle = i; moves = ''; demo = null; helped = false; lit = 0; note(null);
+    build(PUZZLES[i].map);
+    for (const m of played) { const n = step(state, m); if (!n) break; state = n; moves += m; }
+    snap(); save();
+  };
+}
+function undo() {
+  if (!moves || demo || state.won) return;
+  const played = moves.slice(0, -1);
+  state = load(PUZZLES[puzzle].map); moves = played;
+  for (const m of played) state = step(state, m);
+  snap();
+}
+function act(move) {
+  const was = state, now = step(was, move);
+  if (!now) { sfx.no(); man.nudge = 1; held = null; return false; }
+  state = now; moves += move;
+  const x0 = cx(was.man.x), y0 = cy(was.man.y), x1 = cx(now.man.x), y1 = cy(now.man.y), dir = now.man.dir;
+  man.turn = dir * 1.15;
+  if (move === 'U') {
+    acts.push({ d: .27, gait: 1, draw: k => { man.y = lerp(y0, y1, ease(Math.min(k * 1.7, 1))) + Math.sin(k * Math.PI) * .05; man.x = lerp(x0, x1, ease(clamp(k * 1.5 - .5, 0, 1))); }, end: sfx.step });
+  } else if (move === 'D') {
+    const stone = stones[was.held < 0 ? now.held : was.held], side = x0 + dir;
+    if (was.held < 0) {
+      sfx.lift();
+      acts.push({ d: .36, draw: k => { reaching = true; stone.position.set(lerp(side, x0, ease(clamp(k * 1.8 - .8, 0, 1))), y0 + ease(Math.min(k * 1.7, 1)), 0); }, end: () => { reaching = false; } });
+    } else {
+      const top = y0 + 1, rest = cy(now.stones[was.held].y), drop = top - rest;
+      acts.push({ d: .17, draw: k => { reaching = true; stone.position.set(lerp(x0, side, ease(k)), top, 0); } });
+      acts.push({ d: Math.max(fallTime(drop), .01), draw: k => { reaching = false; stone.position.y = top - drop * k * k; }, end: () => {
+        sfx.thud(drop); shake = Math.min(.05 + drop * .02, .16); puff(12, side, rest - .45, DUST); } });
+    }
+  } else {
+    const drop = y0 - y1;
+    acts.push(x0 === x1 ? { d: .09, draw() {} } : { d: .165, gait: 1, draw: k => { man.x = lerp(x0, x1, k); }, end: sfx.step });
+    if (drop > .5) acts.push({ d: fallTime(drop), draw: k => { man.falling = true; man.y = y0 - drop * k * k; }, end: () => {
+      man.falling = false; man.squash = Math.min(.3 + drop * .12, 1); sfx.land(drop); puff(7, x1, y1 - .45, DUST); } });
+  }
+  if (now.won) acts.push({ d: .7, gait: .7, draw: k => { man.turn = dir * Math.PI; man.z = -1.1 * ease(k); }, end: finish });
+  hud();
+  return true;
+}
+function finish() {
+  hero.visible = false; lit = 1;
+  sfx.win(); puff(70, door.position.x, door.position.y - .3, SPARK);
+  const name = letter(puzzle);
+  if (!helped && !(best[name] <= moves.length)) { best[name] = moves.length; save(); }
+  const left = PUZZLES.findIndex((_, i) => !(letter((puzzle + 1 + i) % PUZZLES.length) in best)), n = (puzzle + 1 + left) % PUZZLES.length;
+  $('h-won').textContent = helped ? `Puzzle ${name}: the solution` : `Puzzle ${name} solved`;
+  $('won-text').textContent = helped ? `That took ${moves.length} moves. Now try it yourself.`
+    : `You did it in ${moves.length} moves.` + (left < 0 ? ' That was the last one: every chamber is open, and the oracle has no secrets left.' : '');
+  $('next').hidden = left < 0 || n === puzzle;
+  $('next').textContent = `Go to puzzle ${letter(n)}`;
+  $('next').onclick = () => open(n);
+  demo = null; note(null); hud();
+  setTimeout(() => { if (playing && state.won) $('won').showModal(); }, 1300);
+}
+function nextMove() {
+  if (!playing || state.won || change || document.querySelector('dialog[open]')) return null;
+  if (demo) { const m = demo[0]; demo = demo.slice(1); return m; }
+  return taps.shift() ?? held;
+}
+function advance(dt) {
+  let left = dt * (demo === null ? 1 : 1.35);
+  while (left > 0) {
+    if (!acts.length) { const m = nextMove(); if (!m || !act(m)) return; }
+    const a = acts[0];
+    a.t = (a.t ?? 0) + left;
+    left = a.t - a.d; // time that belongs to the next act
+    man.gait = damp(man.gait, a.gait ?? 0, 18, dt);
+    if (a.gait) man.stride += dt * 19;
+    a.draw(Math.min(a.t / a.d, 1));
+    if (left < 0) return;
+    acts.shift();
+    a.end?.();
+  }
+}
+function pose(dt) {
+  if (!acts.length) man.gait = damp(man.gait, 0, 14, dt);
+  const grip = state.held >= 0 || reaching ? stones[state.held >= 0 ? state.held : lastHeld] : null;
+  if (state.held >= 0) { lastHeld = state.held; if (!reaching) stones[state.held].position.set(man.x, man.y + 1, man.z); }
+  man.yaw = damp(man.yaw, man.turn, 15, dt);
+  man.reach = damp(man.reach, grip ? 1 : 0, 18, dt);
+  man.squash = damp(man.squash, 0, 9, dt);
+  man.nudge = damp(man.nudge, 0, 12, dt);
+  hero.position.set(man.x + Math.sin(man.nudge * 9) * man.nudge * .05, man.y, man.z);
+  hero.rotation.y = man.yaw;
+  const swing = Math.sin(man.stride) * man.gait, t = clock.value;
+  legs.forEach((l, i) => { l.rotation.x = (i ? -swing : swing) * .85 + (man.falling ? (i ? .5 : -.4) : 0); });
+  const aim = grip ? -Math.atan2(grip.position.y - man.y - .1, Math.abs(grip.position.x - man.x)) - Math.PI / 2 : 0;
+  arms.forEach((a, i) => {
+    const want = grip ? aim : man.falling ? -2.5 + Math.sin(t * 34 + i * 2) * .4 : (i ? swing : -swing) * .8;
+    a.rotation.x = damp(a.rotation.x, want, 24, dt);
+    a.rotation.z = (i ? 1 : -1) * (.16 - man.reach * .1);
+    a.scale.y = 1 + man.reach * .52; // reach right up to the stone
+  });
+  body.position.y = Math.abs(Math.sin(man.stride)) * man.gait * .02 + Math.sin(t * 2.1) * .003 - man.squash * .03;
+  body.scale.set(1 + man.squash * .12, 1 - man.squash * .16, 1 + man.squash * .12);
+  body.rotation.x = reaching ? .16 : man.gait * .07;
+  head.rotation.y = -man.yaw * .3 * (1 - man.gait * .5);
+  head.rotation.x = Math.sin(t * .9) * .03;
+  const ready = acts.length || !playing ? -1 : liftable(state);
+  stones.forEach((s, i) => { const m = s.rune.material; m.emissiveIntensity = damp(m.emissiveIntensity, i === ready ? 2.2 + Math.sin(t * 4) * .5 : lit * 1.5, 12, dt); });
+}
+let lastHeld = 0;
+
+/* ---------- camera and effects ---------- */
+const look = new THREE.Vector3(), from = new THREE.Vector3(), LEVEL = new THREE.Quaternion(), pointer = { x: 0, y: 0, sx: 0, sy: 0 };
+let near = 0; // 0: looking up at the carved title, 1: playing
+function view(dt) {
+  near = damp(near, playing ? 1 : 0, opt.sway ? 2.6 : 60, dt);
+  const k = ease(clamp(near, 0, 1)), w = innerWidth, h = innerHeight, bar = $('bar').offsetHeight, tan = Math.tan(camera.fov / 2 * Math.PI / 180);
+  const fit = (wide, tall, height) => Math.max(tall * h / height, wide * h / w) / 2 / tan; // distance that shows a wide x tall area in the free part of the window
+  const top = w / 2 - 5.7 * (h - bar) / 15.5 < 330 ? 64 : 0; // keep the move counter clear of the carved title
+  const play = fit(14.9, 15.5, h - bar - top), title = fit(12.6, 10.6, h);
+  const unit = 2 * play * tan / h; // world units per pixel while playing
+  const spare = Math.max(0, (h - bar - top) * unit - 15.5); // tall phones: keep the board high, above the buttons
+  pointer.sx = damp(pointer.sx, opt.sway ? pointer.x : 0, 3, dt);
+  pointer.sy = damp(pointer.sy, opt.sway ? pointer.y : 0, 3, dt);
+  const drift = opt.sway ? Math.sin(clock.value * .23) * .035 : 0;
+  look.set(lerp(0, man.x * .035, k), lerp(7.55 - .46 * title * tan, .95 + (top - bar) * unit / 2 - spare * .3 + man.y * .02, k), 0);
+  from.set(lerp(-.24, .03, k) + pointer.sx * .16 + drift, lerp(-.12, .17, k) - pointer.sy * .07, 1);
+  camera.position.copy(look).addScaledVector(from, lerp(title, play, k) + .5);
+  shake = damp(shake, 0, 9, dt);
+  if (opt.sway) { camera.position.x += rand(-1, 1) * shake; camera.position.y += rand(-1, 1) * shake; }
+  camera.lookAt(look);
+  camera.quaternion.slerp(LEVEL, k); // shift lens: level and off-centre, so the puzzle's grid stays square and only its depth moves
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  const e = camera.projectionMatrix.elements, seen = look.clone().applyMatrix4(camera.matrixWorldInverse);
+  e[8] = -e[0] * seen.x / seen.z; e[9] = -e[5] * seen.y / seen.z;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
+function effects(dt) {
+  const t = clock.value;
+  fires.forEach((l, i) => { l.intensity = 40 * (.86 + .1 * Math.sin(t * 11 + i * 3) + .08 * Math.sin(t * 23.7 + i)); if (opt.fire && Math.random() < dt * 9) puff(1, l.position.x, -3.6, COAL); });
+  if (opt.fire && Math.random() < dt * 5) puff(1, rand(-6, 6), rand(-5, 5), MOTE);
+  wheel.material.opacity = damp(wheel.material.opacity, lit ? 1 : .055, 2.4, dt);
+  wheel.material.color.setRGB(1 + lit * 2.2, .62 + lit * .9, .2 + lit * .2);
+  dark = clamp(dark + (change ? -dt * 4 : dt * 2.2), 0, 1);
+  if (change && dark === 0) { change(); change = null; }
+  renderer.toneMappingExposure = 1.12 * ease(dark);
+  const { position: p, tint: c, size: z } = speckGeo.attributes;
+  specks.forEach((s, i) => {
+    if (s.life <= 0) { c.setW(i, 0); return; }
+    s.life -= dt;
+    const slow = Math.exp(-s.drag * dt), k = Math.max(s.life / s.last, 0);
+    s.vx *= slow; s.vz *= slow; s.vy = s.vy * slow - s.fall * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    p.setXYZ(i, s.x, s.y, s.z); c.setXYZW(i, ...s.color, s.alpha * k); z.setX(i, s.size + s.grow * (1 - k));
+  });
+  p.needsUpdate = c.needsUpdate = z.needsUpdate = true;
+}
+
+/* ---------- drawing, with detail that steps down on slow machines ---------- */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+const ao = new GTAOPass(scene, camera, 1, 1), bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .55, 1);
+ao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.3, thickness: 1, scale: 1.25, samples: 12 });
+for (const p of [new RenderPass(scene, camera), ao, bloom, new OutputPass()]) composer.addPass(p);
+let detail = 0, spent = 0, frames = 0; // detail 0 is best
+function resize() {
+  const ratio = Math.min(devicePixelRatio, [2, 1.25, 1][detail]);
+  ao.enabled = detail < 2; bloom.enabled = detail < 3;
+  renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false);
+  composer.setPixelRatio(ratio); composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  speckCloud.material.uniforms.px.value = innerHeight * ratio / 2 / Math.tan(camera.fov / 2 * Math.PI / 180);
+  document.documentElement.style.setProperty('--bar', $('bar').offsetHeight + 'px');
+}
+let last = performance.now();
+function frame(now) {
+  const gap = (now - last) / 1000, dt = Math.min(gap, .05);
+  last = now;
+  if (opt.fire) clock.value += dt;
+  advance(dt); pose(dt); view(dt); effects(dt);
+  composer.render(dt);
+  spent += Math.min(gap, .25); frames++; // capped, so time in a hidden tab does not look like a slow machine
+  if (spent < 2.5) return;
+  if (spent / frames > .027 && detail < 2) { detail++; resize(); }
+  spent = frames = 0;
+}
+
+/* ---------- controls ---------- */
+const KEYS = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D' };
+function press(move) {
+  wake();
+  if (!playing || change) return;
+  if (demo !== null) { demo = null; note(null); hud(); }
+  if (taps.length < 3) taps.push(move);
+  if ('LR'.includes(move)) held = move;
+}
+const release = move => { if (held === move) held = null; };
+const buttons = {
+  new: () => {
+    $('list').replaceChildren(...PUZZLES.map(({ map }, i) => {
+      const b = document.createElement('button'), n = map.match(/o/g).length, s = document.createElement('span');
+      s.textContent = letter(i);
+      b.append(s, letter(i) in best ? `Solved in ${best[letter(i)]}` : `${n} ${n === 1 ? 'stone' : 'stones'}`);
+      if (i === puzzle) b.setAttribute('aria-current', 'true');
+      b.onclick = () => { $('puzzles').close(); open(i); };
+      return b;
+    }));
+    $('puzzles').showModal();
+  },
+  reload: () => open(puzzle),
+  help: () => $('directions').showModal(),
+  opts: () => $('options').showModal(),
+  solve: () => { open(puzzle); const go = change; change = () => { go(); helped = true; demo = PUZZLES[puzzle].solution; hud(); note('Showing the solution. Press an arrow to take over.'); }; },
+  quit: () => { playing = false; demo = null; note(null); document.body.classList.add('title'); $('enter').focus(); },
+  undo, again: () => open(puzzle),
+  enter: () => { wake(); if (state.won) open(puzzle); playing = true; document.body.classList.remove('title'); resize(); $('enter').blur(); },
+};
+for (const [id, run] of Object.entries(buttons)) $(id).addEventListener('click', run);
+for (const id of ['sound', 'sway', 'fire', 'detail']) {
+  $('opt-' + id).checked = opt[id];
+  $('opt-' + id).onchange = e => { opt[id] = e.target.checked; if (id === 'detail') { detail = opt.detail ? 0 : 2; resize(); } wake(); save(); };
+}
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !playing || document.querySelector('dialog[open]')) return;
+  if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat) press(KEYS[e.key]); return; }
+  const id = { n: 'new', r: 'reload', d: 'help', o: 'opts', s: 'solve', q: 'quit', z: 'undo' }[e.key.toLowerCase()];
+  if (id) { e.preventDefault(); buttons[id](); }
+});
+addEventListener('keyup', e => release(KEYS[e.key]));
+addEventListener('blur', () => { held = null; });
+addEventListener('pointermove', e => { pointer.x = e.clientX / innerWidth * 2 - 1; pointer.y = e.clientY / innerHeight * 2 - 1; });
+for (const b of $('pad').querySelectorAll('button')) {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b.dataset.move); });
+  for (const type of ['pointerup', 'pointercancel']) b.addEventListener(type, () => release(b.dataset.move));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+addEventListener('resize', resize);
+
+/* ---------- start ---------- */
+async function start(kept) {
+  await Promise.race([Promise.all(['Caesar Dressing', 'Marcellus'].map(f => document.fonts.load(`160px "${f}"`))), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+  const title = engrave(2048, 256, g => { g.font = '196px "Caesar Dressing", Papyrus, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ORACLE OF RUNES', 1024, 138, 1980); }, '#4a1206');
+  part(new THREE.PlaneGeometry(10.6, 1.325), decal({ map: title }), 0, 7.55, 1.352).castShadow = false;
+  if (!opt.detail) detail = 2;
+  if (PUZZLES[kept?.puzzle]) puzzle = kept.puzzle;
+  open(puzzle, kept?.moves ?? '');
+  change(); change = null;
+  resize();
+  renderer.setAnimationLoop(frame);
+  document.body.classList.add('ready');
+  $('enter').disabled = false; $('enter').textContent = 'Enter the temple';
+  if (kept?.playing) buttons.enter(); else $('enter').focus();
+}
+const hot = window.claude?.hot; // keeps a game going when a new version of the page is published
+hot?.snapshot(() => ({ puzzle, moves, playing }));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+</script>
+</body>
+</html>
